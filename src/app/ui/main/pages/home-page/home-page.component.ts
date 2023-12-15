@@ -10,9 +10,8 @@ import { AuthContext } from '@auth';
 export class HomePageComponent {
   router = inject(Router);
   authContext = inject(AuthContext);
-  authStore = this.authContext.getStore();
-  userContext = this.authStore.userContext;
-  isAuth = this.authStore.isAuth;
+  userContext = this.authContext.userContext;
+  isAuth = this.authContext.isAuth;
 
   goToMyProfile(): void {
     this.router.navigate(['/my-profile']);

@@ -1,6 +1,5 @@
 import { Component, inject } from '@angular/core';
 import { ProfileContext } from '../../fragments/profile.context';
-import { ProfileUpsert } from '../../models/profile-upsert';
 
 @Component({
   selector: 'vt-my-profile-page',
@@ -10,18 +9,15 @@ import { ProfileUpsert } from '../../models/profile-upsert';
 })
 export class MyProfilePageComponent {
   context = inject(ProfileContext);
-  formManager = this.context.getForm();
-  profileForm = this.formManager.form;
-  store = this.context.getStore();
-  isLoading = this.store.isLoading;
-  profile = this.store.profile;
+  profileForm = this.context.form;
+  isLoading = this.context.isLoading;
+  profile = this.context.profile;
 
   constructor() {
     this.context.loadProfile();
   }
 
   updateProfile(profileId: string): void {
-    const model: ProfileUpsert = this.profileForm.value as ProfileUpsert;
-    this.context.updateProfile(profileId, model);
+    this.context.updateProfile(profileId);
   }
 }

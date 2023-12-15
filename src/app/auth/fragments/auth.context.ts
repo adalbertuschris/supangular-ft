@@ -1,53 +1,30 @@
-import { Injectable, effect, untracked } from '@angular/core';
-import {
-  ExecutionContext,
-  FragmentType,
-  build,
-  contextBuilder,
-  fragments,
-  hooks,
-  methods
-} from '@web-fragments/ng-fragments';
-import { AuthStore, store$ } from './auth-store.fragment';
-import { checkAuth$, loadUserContext$, reloadUserContext$, signInViaLoginLink$, signOut$ } from './main.fragments';
-
-export type AuthInternalContext = {
-  store$: FragmentType<typeof store$>;
-} & ExecutionContext;
+import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { build, contextBuilder, diDependencies, publicApi } from '@web-fragments/ng-fragments';
+import { provideAuthModel } from '@data/auth';
 
 @Injectable({ providedIn: 'root' })
-export class AuthContext
-  extends build(
-    contextBuilder(),
-    fragments({
-      store$
-    }),
-    methods(({ _exec, store$ }) => ({
-      getStore: (): AuthStore => _exec(store$),
-      checkAuth: (): Promise<void> => _exec(checkAuth$), // _exec(loadUserContext$)
-      signIn: (email: string): Promise<void> => _exec(signInViaLoginLink$, email), // _exec(loadUserContext$)
-      signOut: (): Promise<void> => _exec(signOut$),
-      reloadUserContext: (): Promise<void> => _exec(reloadUserContext$)
-    })),
-    hooks(({ _exec, store$ }) => ({
-      onInit: (): void => {
-        const store = _exec(store$);
-        const isAuth = store.isAuth;
-        const userContext = store.userContext;
-        let isLoadingUserContext = false;
-
-        effect(() => {
-          if (isAuth() && !untracked(() => userContext()) && !isLoadingUserContext) {
-            const userId = untracked(() => store.session()).user.id;
-            isLoadingUserContext = true;
-
-            setTimeout(async () => {
-              await _exec(loadUserContext$, userId);
-              isLoadingUserContext = false;
-            });
-          }
-        });
+export class AuthContext extends build(
+  contextBuilder(),
+  diDependencies({
+    model: provideAuthModel()
+  }),
+  publicApi(({ model, _inject }) => ({
+    // ...store.getters
+    isSigningIn: model.isSigningIn,
+    isLoginLinkSent: model.isLoginLinkSent,
+    userContext: model.userContext,
+    userId: model.userId,
+    isAuth: model.isAuth,
+    checkAuth: (): Promise<void> => model.checkAuth(),
+    signIn: (email: string): Promise<void> => model.signIn(email), // _exec(loadUserContext$)
+    signOut: async (): Promise<void> => {
+      const { error } = await model.signOut();
+      if (!error) {
+        _inject(Router).navigate(['/login']);
       }
-    }))
-  )
-  implements AuthInternalContext {}
+    },
+    reloadUserContext: (): Promise<void> => model.reloadUserContext()
+  }))
+) {}
+// implements AuthInternalContext {}

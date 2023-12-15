@@ -7,7 +7,7 @@ import {
   storeFragment
 } from '@web-fragments/ng-fragments';
 import { ProfileResponse } from '@data/profiles';
-import { Profile } from '../models/profile';
+import { Profile } from '../../ui/profiles/models/profile';
 
 interface ProfileState {
   [key: string]: unknown; // TEMP

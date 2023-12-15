@@ -1,23 +1,24 @@
-import { Component, inject } from '@angular/core';
+import { Component, Injectable, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   ExecutionContext,
   FragmentResultType,
-  FragmentType,
   build,
   contextBuilder,
+  diDependencies,
   formFragment,
   fragment,
-  fragments,
-  methods
+  fromFragments,
+  publicApi
 } from '@web-fragments/ng-fragments';
-import { AuthContext } from '@auth';
 import { ButtonComponent } from '@ui/shared';
+import { provideAuthModel } from '@data/auth';
 
 export type LoginInternalContext = {
-  form$: FragmentType<typeof form$>;
+  form: FragmentResultType<typeof form$>;
+  authModel: any;
 } & ExecutionContext;
 
 const form$ = formFragment(({ _formBuilder }) =>
@@ -26,25 +27,26 @@ const form$ = formFragment(({ _formBuilder }) =>
   })
 );
 
-const login$ = fragment(async ({ _exec, _inject, form$ }: LoginInternalContext) => {
-  const form = _exec(form$);
+const login$ = fragment(async ({ form, authModel }: LoginInternalContext) => {
   const email = form.value.email as string;
-  const authContext = _inject(AuthContext);
-  await authContext.signIn(email);
+  await authModel.signIn(email);
 
-  if (authContext.getStore().state().loginLinkSent) {
+  if (authModel.isLoginLinkSent) {
     alert('Check your email for the login link!');
     form.reset();
   }
 });
 
+@Injectable()
 class LoginContext extends build(
   contextBuilder(),
-  fragments({
-    form$
+  diDependencies({
+    authModel: provideAuthModel()
   }),
-  methods(({ _exec, form$ }) => ({
-    getForm: (): FragmentResultType<typeof form$> => _exec(form$),
+  fromFragments({ form: (resolve) => resolve(form$) }),
+  publicApi(({ _exec, form, authModel }) => ({
+    isSigningIn: authModel.isSigningIn,
+    form,
     login: (): Promise<void> => _exec(login$)
   }))
 ) {}
@@ -58,10 +60,9 @@ class LoginContext extends build(
   styleUrls: ['./login-page.component.scss']
 })
 export class LoginPageComponent {
-  authContext = inject(AuthContext);
   loginContext = inject(LoginContext);
-  isLoading = this.authContext.getStore().isSigningIn;
-  signInForm = this.loginContext.getForm();
+  isLoading = this.loginContext.isSigningIn;
+  signInForm = this.loginContext.form;
 
   onSubmit(): void {
     this.loginContext.login();

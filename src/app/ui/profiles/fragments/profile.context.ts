@@ -1,28 +1,34 @@
 import { Injectable } from '@angular/core';
-import { ExecutionContext, FragmentType, build, contextBuilder, fragments, methods } from '@web-fragments/ng-fragments';
+import { Router } from '@angular/router';
+import { build, contextBuilder, diDependencies, fragment, fromFragments, publicApi } from '@web-fragments/ng-fragments';
+import { provideProfileModel } from '@data/profiles/profile.model';
 import { ProfileUpsert } from '../models/profile-upsert';
-import { loadProfile$, updateProfile$ } from './profile-main.fragments';
-import { ProfileStore, store$ } from './profile-store.fragment';
-import { ProfileForm, form$ } from './profile-form.fragment';
+import { form$ } from './profile-form.fragment';
 
-export type ProfileInternalContext = {
-  store$: FragmentType<typeof store$>;
-  form$: FragmentType<typeof form$>;
-} & ExecutionContext;
+const loadProfile$ = fragment(async ({ model, _form }: any) => {
+  const { error } = await model.loadProfile();
+  if (!error) _form.updateForm(model.profile());
+});
+
+const updateProfile$ = fragment(async ({ model, _form, _inject, _input: id }: any) => {
+  const upsertModel: ProfileUpsert = _form.form.value as ProfileUpsert;
+  const { error } = await model.updateProfile(id, upsertModel);
+  if (!error) _inject(Router).navigate(['/']);
+});
 
 @Injectable()
-export class ProfileContext
-  extends build(
-    contextBuilder(),
-    fragments({
-      store$,
-      form$
-    }),
-    methods(({ _exec, store$, form$ }) => ({
-      getStore: (): ProfileStore => _exec(store$),
-      getForm: (): ProfileForm => _exec(form$),
-      loadProfile: (): Promise<void> => _exec(loadProfile$),
-      updateProfile: (id: string, model: ProfileUpsert): Promise<void> => _exec(updateProfile$, { id, model })
-    }))
-  )
-  implements ProfileInternalContext {}
+export class ProfileContext extends build(
+  contextBuilder(),
+  diDependencies({
+    model: provideProfileModel()
+  }),
+  fromFragments({ _form: (resolve) => resolve(form$) }),
+  publicApi(({ _exec, model, _form }) => ({
+    isLoading: model.isLoading,
+    profile: model.profile,
+    form: _form.form,
+    loadProfile: async (): Promise<void> => _exec(loadProfile$),
+    updateProfile: async (id: string): Promise<void> => _exec(updateProfile$, id)
+  }))
+) {}
+// implements ProfileInternalContext {}

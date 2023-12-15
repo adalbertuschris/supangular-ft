@@ -5,7 +5,7 @@ import { AuthContext } from '../fragments/auth.context';
 export const loginGuard: CanActivateFn = async (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
   const router = inject(Router);
   const authContext = inject(AuthContext);
-  const isAuth = authContext.getStore().isAuth;
+  const isAuth = authContext.isAuth;
 
   await authContext.checkAuth();
 

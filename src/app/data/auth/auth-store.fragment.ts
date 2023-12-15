@@ -39,7 +39,9 @@ export const store$ = storeFragment(() => {
   const isAuth = select((state) => state.isAuth);
   const userContext = select((state) => state.userContext);
   const session = select((state) => state.session);
+  const userId = select((state) => state.session.user.id);
   const isSigningIn = select((state) => state.isSigningIn);
+  const isLoginLinkSent = select((state) => state.loginLinkSent);
 
   // Updaters
   const signInViaLoginLink = (): void => update((state) => ({ ...state, isSigningIn: true }));
@@ -77,7 +79,9 @@ export const store$ = storeFragment(() => {
       isAuth,
       userContext,
       session,
+      userId,
       isSigningIn,
+      isLoginLinkSent,
       signInViaLoginLink,
       loginLinkSent,
       signInFailure,
