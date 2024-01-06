@@ -109,7 +109,7 @@ export function authStoreFactory() {
       (state) => ({ ...state, userContext: null, session: null, isAuth: false })
     );
 
-  const destroy = () => model.destroy();
+  const destroy = (): void => model.destroy();
 
   return {
     state: model,

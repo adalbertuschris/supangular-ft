@@ -1,40 +1,54 @@
-import { ApiError } from '@web-fragments/ng-fragments';
 import {
-  Context,
+  DEPENDENCIES,
+  FRAGMENTS,
+  InjectionDef,
+  PublicModel,
   context,
   diDependencies,
-  fromFactory,
+  fragments,
   injectionToken,
   perLifetimeScope,
-  publicProps
+  props
 } from '@web-fragments/core';
 import { resolveProfileRepository } from './profile.repository';
 import { loadProfile$, updateProfile$ } from './profile-main.fragments';
-import { ProfileUpsert } from 'src/app/ui/profiles/models/profile-upsert';
 import { resolveAuthModel } from '@data/auth';
-import { ProfileStore, resolveProfileStore } from './profile-store.fragment';
+import { ProfileStore, resolveProfileStore } from './profile.store';
+
+const profileModel = {
+  [DEPENDENCIES]: {
+    _profileRepository: resolveProfileRepository(),
+    _authModel: resolveAuthModel(),
+    _store: resolveProfileStore()
+  },
+  [FRAGMENTS]: {
+    loadProfile: loadProfile$,
+    updateProfile: updateProfile$
+  }
+};
+
+const profileDependencies = {
+  _profileRepository: resolveProfileRepository(),
+  _authModel: resolveAuthModel(),
+  _store: resolveProfileStore()
+};
+
+const profileFragments = {
+  loadProfile: loadProfile$,
+  updateProfile: updateProfile$
+};
+
+export type ProfileModel = PublicModel<typeof profileModel> & { state: ProfileStore['state'] };
 
 export const profileModelToken = injectionToken<ProfileModel>('profileModel');
 
-export type ProfileModel = {
-  state: ProfileStore['state'];
-  loadProfile: () => Promise<{ error: ApiError }>;
-  updateProfile: (id: string, model: ProfileUpsert) => Promise<{ error: ApiError }>;
-};
-
-export const resolveProfileModel = () => perLifetimeScope(profileModelToken, fromFactory(profileModelFactory));
-
-export const profileModelFactory = (): Context<ProfileModel> =>
-  context(
-    diDependencies({
-      profileRepository: resolveProfileRepository(),
-      authModel: resolveAuthModel(),
-      store: resolveProfileStore()
-    }),
-    publicProps(({ _exec, store }) => ({
-      state: store.state,
-      loadProfile: (): Promise<{ error: ApiError }> => _exec(loadProfile$),
-      updateProfile: (id: string, model: ProfileUpsert): Promise<{ error: ApiError }> =>
-        _exec(updateProfile$, { id, model })
-    }))
+export const resolveProfileModel = (): InjectionDef<ProfileModel> =>
+  perLifetimeScope(profileModelToken, () =>
+    context(
+      diDependencies(profileModel[DEPENDENCIES]),
+      fragments(profileModel[FRAGMENTS]),
+      props(({ _store }) => ({
+        state: _store.state
+      }))
+    )
   );

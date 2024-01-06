@@ -10,12 +10,12 @@ type UserContextSupabaseResponse = {
   last_name: string;
 };
 
-export const getSessionApi$ = supabaseFragment<unknown, Promise<ApiResult<{ session: AuthSession }>>>(({ _client }) =>
+export const getSession$ = supabaseFragment<unknown, Promise<ApiResult<{ session: AuthSession }>>>(({ _client }) =>
   _client.auth.getSession()
 );
 
 // TODO Change emailRedirectTo
-export const signInViaLoginLinkApi$ = supabaseFragment<string, Promise<ApiResult<SignInResponse>>>(
+export const signInViaLoginLin$ = supabaseFragment<string, Promise<ApiResult<SignInResponse>>>(
   ({ _client, _input: email }) =>
     _client.auth.signInWithOtp({
       email,
@@ -25,11 +25,11 @@ export const signInViaLoginLinkApi$ = supabaseFragment<string, Promise<ApiResult
     })
 );
 
-export const signOutApi$ = supabaseFragment<unknown, Promise<{ error: ApiError }>>(({ _client }) =>
+export const signOut$ = supabaseFragment<unknown, Promise<{ error: ApiError }>>(({ _client }) =>
   _client.auth.signOut()
 );
 
-export const getUserContextApi$ = supabaseFragment<string, Promise<ApiResult<UserContextResponse>>>(
+export const getUserContext$ = supabaseFragment<string, Promise<ApiResult<UserContextResponse>>>(
   async ({ _client, _input: userId }) => {
     const response = await _client
       .from('profiles')

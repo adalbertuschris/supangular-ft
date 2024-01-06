@@ -35,13 +35,13 @@ class LoginContext extends build(
     authContext: inject(AuthContext)
   })),
   fragments({
-    _form: form$
+    _form: form$,
+    login: login$
   }),
   props(({ _form }) => ({ form: _form() })),
-  props(({ _exec, form, authContext }) => ({
+  props(({ form, authContext }) => ({
     isSigningIn: authContext.isSigningIn,
-    form,
-    login: (): Promise<void> => _exec(login$)
+    form
   }))
 ) {}
 

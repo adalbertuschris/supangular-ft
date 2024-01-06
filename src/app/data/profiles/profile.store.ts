@@ -63,7 +63,7 @@ export function profileStoreFactory() {
       (state) => ({ ...state, isLoading: false })
     );
 
-  const destroy = () => model.destroy();
+  const destroy = (): void => model.destroy();
 
   return {
     state: model,

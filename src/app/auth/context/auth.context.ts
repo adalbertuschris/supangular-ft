@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { build, diDependencies, props } from '@web-fragments/core';
 import { ngContextBuilder, refToSignal } from '@web-fragments/ng-fragments';
 import { resolveAuthModel } from '@data/auth';
-import { isAuthQuery, isLoginLinkSentQuery, isSigningInQuery, userContextQuery } from '@data/auth/auth-store';
+import { isAuthQuery, isLoginLinkSentQuery, isSigningInQuery, userContextQuery } from '@data/auth/auth.store';
 
 @Injectable({ providedIn: 'root' })
 export class AuthContext extends build(
