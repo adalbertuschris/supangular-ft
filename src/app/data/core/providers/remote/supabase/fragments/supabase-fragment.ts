@@ -9,7 +9,7 @@ import {
   build,
   fragmentTemplateBuilder,
   fragmentFactory
-} from '@web-fragments/ng-fragments';
+} from '@web-fragments/core';
 
 export interface SupabaseContext<TFragmentIn> extends FragmentFunctionContext<TFragmentIn> {
   _client: SupabaseClient;

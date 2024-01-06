@@ -1,26 +1,22 @@
-import {
-  ApiResult,
-  ExecutionContext,
-  fragmentsToMethods,
-  fromFactory,
-  perLifetimeScope
-} from '@web-fragments/ng-fragments';
+import { ApiResult } from '@web-fragments/ng-fragments';
+import { fragments, fromFactory, injectionToken, perLifetimeScope, publicProps, context } from '@web-fragments/core';
 import { ProfileResponse } from './models/profile-response';
 import { ProfileUpsertRequest } from './models/profile-upsert-request';
 import { getProfileApi$, updateProfileApi$ } from './profile-data.fragments';
 
-const profileRepositoryToken = Symbol('profileRepository');
+export const profileRepositoryToken = injectionToken<ProfileRepository>('profileRepository');
 
-const fromFragments = (context, fragments) => fragmentsToMethods(fragments)(context);
-
-export const provideProfileRepository = () =>
+export const resolveProfileRepository = () =>
   perLifetimeScope(profileRepositoryToken, fromFactory(profileRepositoryFactory));
 
-export const profileRepositoryFactory = (context: ExecutionContext) =>
-  fromFragments(context, {
-    getProfile: getProfileApi$,
-    updateProfile: updateProfileApi$
-  });
+export const profileRepositoryFactory = () =>
+  context(
+    fragments({
+      getProfile: getProfileApi$,
+      updateProfile: updateProfileApi$
+    }),
+    publicProps((context) => context)
+  );
 
 export type ProfileRepository = {
   getProfile: (userId: string) => Promise<ApiResult<ProfileResponse>>;

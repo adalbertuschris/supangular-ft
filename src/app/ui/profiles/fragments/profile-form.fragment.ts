@@ -1,5 +1,6 @@
 import { Validators } from '@angular/forms';
-import { FragmentResultType, formFragment } from '@web-fragments/ng-fragments';
+import { formFragment } from '@web-fragments/ng-fragments';
+import { FragmentResultType } from '@web-fragments/core';
 import { Profile } from '../models/profile';
 
 export type ProfileForm = FragmentResultType<typeof form$>;

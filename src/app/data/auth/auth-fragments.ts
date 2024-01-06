@@ -1,12 +1,29 @@
-import { ExecutionContext, FragmentResultType, fragment } from '@web-fragments/ng-fragments';
+import { ExecutionContext, fragment } from '@web-fragments/core';
 import { Input } from '../../core';
 import { AuthRepository } from './auth-repository';
-import { store$ } from './auth-store.fragment';
+import { AuthStore, sessionQuery, userContextLoadQuery, userContextQuery } from './auth-store';
+import { AuthSession, UserContext } from '@auth';
 
 export type AuthInternalContext = {
-  store: FragmentResultType<typeof store$>;
+  store: AuthStore;
   authRepository: AuthRepository;
 } & ExecutionContext;
+
+export const init$ = fragment(({ store, _exec }: AuthInternalContext) => {
+  let isLoadingUserContext = false;
+
+  store.state.watch(userContextLoadQuery, () => (value): void => {
+    if (value && !isLoadingUserContext) {
+      const userId = (store.state.get(sessionQuery) as AuthSession).user.id;
+      isLoadingUserContext = true;
+
+      setTimeout(async () => {
+        await _exec(loadUserContext$, userId);
+        isLoadingUserContext = false;
+      });
+    }
+  });
+});
 
 export const checkAuth$ = fragment(async ({ store, authRepository }: AuthInternalContext) => {
   const { data } = await authRepository.getSession();
@@ -46,8 +63,8 @@ export const loadUserContext$ = fragment(
 export const reloadUserContext$ = fragment(async ({ _exec, store }: AuthInternalContext) => {
   const { state } = store;
 
-  if (state().userContext) {
-    const userId = state().userContext.id;
+  if (state.get(userContextQuery)) {
+    const userId = (state.get(userContextQuery) as UserContext).id;
     _exec(loadUserContext$, userId);
   }
 });

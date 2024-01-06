@@ -2,23 +2,14 @@ import { Component, Injectable, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  ExecutionContext,
-  FragmentResultType,
-  build,
-  contextBuilder,
-  diDependencies,
-  formFragment,
-  fragment,
-  fromFragments,
-  publicApi
-} from '@web-fragments/ng-fragments';
+import { formFragment, ngContextBuilder } from '@web-fragments/ng-fragments';
 import { ButtonComponent } from '@ui/shared';
-import { provideAuthModel } from '@data/auth';
+import { ExecutionContext, FragmentResultType, build, fragment, fragments, props } from '@web-fragments/core';
+import { AuthContext } from '@auth';
 
 export type LoginInternalContext = {
   form: FragmentResultType<typeof form$>;
-  authModel: any;
+  authContext: AuthContext;
 } & ExecutionContext;
 
 const form$ = formFragment(({ _formBuilder }) =>
@@ -27,11 +18,11 @@ const form$ = formFragment(({ _formBuilder }) =>
   })
 );
 
-const login$ = fragment(async ({ form, authModel }: LoginInternalContext) => {
+const login$ = fragment(async ({ form, authContext }: LoginInternalContext) => {
   const email = form.value.email as string;
-  await authModel.signIn(email);
+  await authContext.signIn(email);
 
-  if (authModel.isLoginLinkSent) {
+  if (authContext.isLoginLinkSent()) {
     alert('Check your email for the login link!');
     form.reset();
   }
@@ -39,13 +30,16 @@ const login$ = fragment(async ({ form, authModel }: LoginInternalContext) => {
 
 @Injectable()
 class LoginContext extends build(
-  contextBuilder(),
-  diDependencies({
-    authModel: provideAuthModel()
+  ngContextBuilder(),
+  props(() => ({
+    authContext: inject(AuthContext)
+  })),
+  fragments({
+    _form: form$
   }),
-  fromFragments({ form: (resolve) => resolve(form$) }),
-  publicApi(({ _exec, form, authModel }) => ({
-    isSigningIn: authModel.isSigningIn,
+  props(({ _form }) => ({ form: _form() })),
+  props(({ _exec, form, authContext }) => ({
+    isSigningIn: authContext.isSigningIn,
     form,
     login: (): Promise<void> => _exec(login$)
   }))

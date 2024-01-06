@@ -1,71 +1,57 @@
-import { effect, untracked } from '@angular/core';
+import { ApiError } from '@web-fragments/ng-fragments';
+import { resolveAuthRepository } from './auth-repository';
 import {
-  ApiError,
-  ExecutionContext,
-  build,
-  diDependencies,
-  from,
-  fromFactory,
-  fromFragments,
-  hooks,
-  publicApi,
-  singleton
-} from '@web-fragments/ng-fragments';
-import { provideAuthRepository } from './auth-repository';
-import {
-  AuthInternalContext,
   checkAuth$,
+  init$,
   loadUserContext$,
   reloadUserContext$,
   signInViaLoginLink$,
   signOut$
 } from './auth-fragments';
-import { store$ } from './auth-store.fragment';
+import { AuthStore, resolveAuthStore } from './auth-store';
+import {
+  Context,
+  context,
+  diDependencies,
+  fragments,
+  fromFactory,
+  injectionToken,
+  publicProps,
+  singleton
+} from '@web-fragments/core';
+import { InjectionDef } from '@web-fragments/core/builder-props/di-dependencies';
 
-const authModelToken = Symbol('authModel');
+export type AuthModel = {
+  state: AuthStore['state'];
+  checkAuth: () => Promise<void>;
+  signIn: (email: string) => Promise<void>;
+  signOut: () => Promise<{ error: ApiError }>;
+  reloadUserContext: () => Promise<void>;
+};
 
-export const provideAuthModel = () => singleton(authModelToken, fromFactory(authModelFactory));
-
-export const authModelFactory = (context: ExecutionContext) =>
-  build(
-    from(context),
+export const authModelFactory = (): Context<AuthModel> =>
+  context(
     diDependencies({
-      authRepository: provideAuthRepository()
+      authRepository: resolveAuthRepository(),
+      store: resolveAuthStore()
     }),
-    fromFragments({ store: (resolve) => resolve(store$) }),
-    hooks((context) => ({
-      onInit: (): void => init(context)
-    })),
-    publicApi(({ _exec, store }) => ({
-      // ...store.getters
-      isSigningIn: store.isSigningIn,
-      isLoginLinkSent: store.isLoginLinkSent,
-      userContext: store.userContext,
-      userId: store.userId,
-      isAuth: store.isAuth,
-      // fromFragments
-      checkAuth: (): Promise<void> => _exec(checkAuth$), // _exec(loadUserContext$)
-      signIn: (email: string): Promise<void> => _exec(signInViaLoginLink$, email), // _exec(loadUserContext$)
-      signOut: (): Promise<{ error: ApiError }> => _exec(signOut$),
-      reloadUserContext: (): Promise<void> => _exec(reloadUserContext$)
+    fragments({
+      checkAuth: checkAuth$,
+      signIn: signInViaLoginLink$,
+      signOut: signOut$,
+      loadUserContext: loadUserContext$,
+      reloadUserContext: reloadUserContext$,
+      onInit: init$
+    }),
+    publicProps(({ store, checkAuth, signIn, signOut, reloadUserContext }) => ({
+      state: store.state,
+      checkAuth,
+      signIn,
+      signOut,
+      reloadUserContext
     }))
   );
 
-// TODO rewrite - in model we shouldn't use angular deps
-const init = (context: AuthInternalContext) => {
-  const isAuth = context.store.isAuth;
-  const userContext = context.store.userContext;
-  let isLoadingUserContext = false;
+export const authModelToken = injectionToken<AuthModel>('authModel');
 
-  effect(() => {
-    if (isAuth() && !untracked(() => userContext()) && !isLoadingUserContext) {
-      const userId = untracked(() => context.store.session()).user.id;
-      isLoadingUserContext = true;
-
-      setTimeout(async () => {
-        await context._exec(loadUserContext$, userId);
-        isLoadingUserContext = false;
-      });
-    }
-  });
-};
+export const resolveAuthModel = (): InjectionDef<AuthModel> => singleton(authModelToken, fromFactory(authModelFactory));
