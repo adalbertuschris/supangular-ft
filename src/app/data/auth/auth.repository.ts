@@ -1,24 +1,17 @@
-import { getSession$, getUserContext$, signInViaLoginLin$, signOut$ } from './auth-data.fragments';
-import {
-  FRAGMENTS,
-  InjectionDef,
-  PublicModel,
-  context,
-  fragments,
-  injectionToken,
-  singleton
-} from '@web-fragments/core';
+import { Context, FACTORY, LIFETIME, Lifetime, TOKEN, Token } from '@x-model/jmodel';
+import { getSession, getUserContext, signInViaLoginLink, signOut } from './auth-data.fragments';
 
-const authRepository = {
-  [FRAGMENTS]: {
-    getSession: getSession$,
-    signInViaLoginLink: signInViaLoginLin$,
-    signOut: signOut$,
-    getUserContext: getUserContext$
-  }
+const authRepositoryFactory = ({ execute }: Context) => ({
+  getSession: () => execute(getSession),
+  signInViaLoginLink: (email) => execute(signInViaLoginLink, email),
+  signOut: () => execute(signOut),
+  getUserContext: (userId) => execute(getUserContext, userId)
+});
+
+export const AUTH_REPOSITORY: Token<ReturnType<typeof authRepositoryFactory>> = Symbol('AUTH_REPOSITORY');
+
+export const authRepository = {
+  [TOKEN]: AUTH_REPOSITORY,
+  [LIFETIME]: Lifetime.transient,
+  [FACTORY]: authRepositoryFactory
 };
-
-export type AuthRepository = PublicModel<typeof authRepository>;
-
-export const resolveAuthRepository = (): InjectionDef<AuthRepository> =>
-  singleton(injectionToken('authRepository'), context(fragments(authRepository[FRAGMENTS])));

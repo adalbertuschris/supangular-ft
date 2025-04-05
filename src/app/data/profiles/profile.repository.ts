@@ -1,27 +1,16 @@
-import {
-  fragments,
-  injectionToken,
-  perLifetimeScope,
-  context,
-  FRAGMENTS,
-  InjectionDef,
-  PublicModel
-} from '@web-fragments/core';
-import { getProfileApi$, updateProfileApi$ } from './profile-data.fragments';
+import { TOKEN, LIFETIME, Lifetime, FACTORY, Token, Context } from '@x-model/jmodel';
+import { getProfileApi, updateProfileApi } from './profile-data.fragments';
+import { ProfileUpsertRequest } from './models/profile-upsert-request';
 
-const profileFragments = {
-  getProfile: getProfileApi$,
-  updateProfile: updateProfileApi$
+const profileRepositoryFactory = ({ execute }: Context) => ({
+  getProfile: (userId) => execute(getProfileApi, userId),
+  updateProfile: (id: string, model: ProfileUpsertRequest) => execute(updateProfileApi, id, model)
+});
+
+export const PROFILE_REPOSITORY: Token<ReturnType<typeof profileRepositoryFactory>> = Symbol('PROFILE_REPOSITORY');
+
+export const profileRepository = {
+  [TOKEN]: PROFILE_REPOSITORY,
+  [LIFETIME]: Lifetime.transient,
+  [FACTORY]: profileRepositoryFactory
 };
-
-const profileRepository = {
-  [FRAGMENTS]: {
-    getProfile: getProfileApi$,
-    updateProfile: updateProfileApi$
-  }
-};
-
-export type ProfileRepository = PublicModel<typeof profileRepository>;
-
-export const resolveProfileRepository = (): InjectionDef<ProfileRepository> =>
-  perLifetimeScope(injectionToken('profileRepository'), () => context(fragments(profileRepository[FRAGMENTS])));

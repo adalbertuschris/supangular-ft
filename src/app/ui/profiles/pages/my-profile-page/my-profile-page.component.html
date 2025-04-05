@@ -4,23 +4,23 @@
         <p class="description">{{ 'PROFILE.DESCRIPTION' | translate }}</p>
     </div>
     <div class="card-body">
-        <form *ngIf="profile?.() as profile" [formGroup]="profileForm" (ngSubmit)="updateProfile(profile.id)"
-            class="form">
-
+        <form *ngIf="profile?.()" (ngSubmit)="updateProfile()" class="form">
             <div class="form-group">
                 <label for="firstName" class="form-label">{{ 'PROFILE.FIRST_NAME' | translate }}</label>
-                <input formControlName="firstName" id="firstName" type="text" class="form-control" />
+                <input id="firstName" [(ngModel)]="form.firstName.$value" name="firstName" type="text"
+                    class="form-control" />
                 <ng-container
-                    *ngTemplateOutlet="firstNameValidationErrors; context: {$implicit: profileForm.get('firstName')}"></ng-container>
+                    *ngTemplateOutlet="firstNameValidationErrors; context: {$implicit: form.firstName}"></ng-container>
             </div>
 
             <div class="form-group">
                 <label for="lastName" class="form-label">{{ 'PROFILE.LAST_NAME' | translate }}</label>
-                <input formControlName="lastName" id="lastName" type="text" class="form-control" />
+                <input id="lastName" [(ngModel)]="form.lastName.$value" name="lastName" type="text"
+                    class="form-control" />
             </div>
 
             <div class="form-actions">
-                <button vt-button type="submit" class="form-button" [disabled]="profileForm.invalid || (isLoading?.())">
+                <button vt-button type="submit" class="form-button" [disabled]="!isValid() || (isLoading?.())">
                     {{ ((isLoading?.()) ? 'GENERAL.SAVING' : 'GENERAL.UPDATE') | translate }}
                 </button>
             </div>
@@ -31,8 +31,8 @@
 <!-- Temporary solution -->
 <!-- TODO add form-field shared component to handle validation errors -->
 <ng-template let-control #firstNameValidationErrors>
-    <span class="validation-error" *ngIf="control.touched && control.errors">
-        <ng-container *ngIf="control.errors['required']">
+    <span class="validation-error" *ngIf="isTouched(control) && control.$errors">
+        <ng-container *ngIf="control.$errors['required']">
             {{ 'VALIDATION.REQUIRED' | translate }}
         </ng-container>
     </span>

@@ -1,29 +1,29 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { build, diDependencies, props } from '@web-fragments/core';
-import { ngContextBuilder, refToSignal } from '@web-fragments/ng-fragments';
-import { resolveAuthModel } from '@data/auth';
-import { isAuthQuery, isLoginLinkSentQuery, isSigningInQuery, userContextQuery } from '@data/auth/auth.store';
+import { authModel } from '@data/auth';
+import { UserContext } from '@auth/models/user-context';
+import { ngContextBuilder, refToSignal } from '@x-model/ng-model';
 
 @Injectable({ providedIn: 'root' })
-export class AuthContext extends build(
-  ngContextBuilder(),
-  diDependencies({
-    model: resolveAuthModel()
-  }),
-  props(({ model, model: { state }, _inject }) => ({
-    isSigningIn: refToSignal(state, isSigningInQuery),
-    isLoginLinkSent: refToSignal(state, isLoginLinkSentQuery),
-    userContext: refToSignal(state, userContextQuery),
-    isAuth: refToSignal(state, isAuthQuery),
-    checkAuth: (): Promise<void> => model.checkAuth(),
-    signIn: (email: string): Promise<void> => model.signIn(email), // _exec(loadUserContext$)
-    signOut: async (): Promise<void> => {
-      const { error } = await model.signOut();
-      if (!error) {
-        _inject(Router).navigate(['/login']);
-      }
+export class AuthContext extends ngContextBuilder({ model: authModel }) {
+  router = inject(Router);
+  isSigningIn: Signal<boolean> = refToSignal((this as any).model.refs.isSigningIn);
+  isLoginLinkSent: Signal<boolean> = refToSignal((this as any).model.refs.isLoginLinkSent);
+  userContext: Signal<UserContext> = refToSignal((this as any).model.refs.userContext);
+  isAuth: Signal<boolean> = refToSignal((this as any).model.refs.isAuth);
+
+  checkAuth(): Promise<void> {
+    return (this as any).model.checkAuth();
+  }
+
+  signIn(email: string): Promise<void> {
+    return (this as any).model.signIn(email);
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await (this as any).model.signOut();
+    if (!error) {
+      this.router.navigate(['/login']);
     }
-  }))
-) {}
-// implements AuthInternalContext {}
+  }
+}

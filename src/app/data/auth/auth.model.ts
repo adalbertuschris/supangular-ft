@@ -1,52 +1,30 @@
-import { resolveAuthRepository } from './auth.repository';
-import {
-  checkAuth$,
-  init$,
-  loadUserContext$,
-  reloadUserContext$,
-  signInViaLoginLink$,
-  signOut$
-} from './auth-main.fragments';
-import { AuthStore, resolveAuthStore } from './auth.store';
-import {
-  DEPENDENCIES,
-  FRAGMENTS,
-  InjectionDef,
-  PublicModel,
-  context,
-  diDependencies,
-  fragments,
-  injectionToken,
-  props,
-  singleton
-} from '@web-fragments/core';
+import { checkAuth, init, reloadUserContext, signInViaLoginLink, signOut } from './auth-main.fragments';
+import { AUTH_REPOSITORY, authRepository } from './auth.repository';
+import { AUTH_STORE, authStore } from './auth.store';
+import { Context, FACTORY, LIFETIME, Lifetime, PROVIDERS, TOKEN, Token } from '@x-model/jmodel';
 
-const authModel = {
-  [DEPENDENCIES]: {
-    _authRepository: resolveAuthRepository(),
-    _store: resolveAuthStore()
-  },
-  [FRAGMENTS]: {
-    _loadUserContext: loadUserContext$,
-    checkAuth: checkAuth$,
-    signIn: signInViaLoginLink$,
-    signOut: signOut$,
-    reloadUserContext: reloadUserContext$,
-    onInit: init$
-  }
+const authModelFactory = ({ execute, inject }: Context, { onInit }) => {
+  onInit(() => execute(init));
+
+  return {
+    checkAuth: () => execute(checkAuth),
+    signIn: (email) => execute(signInViaLoginLink, email),
+    signOut: () => execute(signOut),
+    reloadUserContext: () => execute(reloadUserContext),
+    refs: inject(AUTH_STORE).refs
+  };
 };
 
-export type AuthModel = PublicModel<typeof authModel> & { state: AuthStore['state'] };
+export type AuthModel = ReturnType<typeof authModelFactory>;
 
-export const authModelToken = injectionToken<AuthModel>('authModel');
+export const AUTH_MODEL: Token<AuthModel> = Symbol('AUTH_MODEL');
 
-export const resolveAuthModel = (): InjectionDef<AuthModel> =>
-  singleton(authModelToken, () =>
-    context(
-      diDependencies(authModel[DEPENDENCIES]),
-      fragments(authModel[FRAGMENTS]),
-      props(({ _store }) => ({
-        state: _store.state
-      }))
-    )
-  );
+export const authModel = {
+  [TOKEN]: AUTH_MODEL,
+  [PROVIDERS]: {
+    [AUTH_REPOSITORY]: authRepository,
+    [AUTH_STORE]: authStore
+  },
+  [LIFETIME]: Lifetime.singleton,
+  [FACTORY]: authModelFactory
+};

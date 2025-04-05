@@ -1,54 +1,24 @@
-import {
-  DEPENDENCIES,
-  FRAGMENTS,
-  InjectionDef,
-  PublicModel,
-  context,
-  diDependencies,
-  fragments,
-  injectionToken,
-  perLifetimeScope,
-  props
-} from '@web-fragments/core';
-import { resolveProfileRepository } from './profile.repository';
-import { loadProfile$, updateProfile$ } from './profile-main.fragments';
-import { resolveAuthModel } from '@data/auth';
-import { ProfileStore, resolveProfileStore } from './profile.store';
+import { Context, FACTORY, LIFETIME, Lifetime, PROVIDERS, TOKEN, Token } from '@x-model/jmodel';
+import { loadProfile, updateProfile } from './profile-main.fragments';
+import { PROFILE_STORE, profileStore } from './profile.store';
+import { PROFILE_REPOSITORY, profileRepository } from './profile.repository';
 
-const profileModel = {
-  [DEPENDENCIES]: {
-    _profileRepository: resolveProfileRepository(),
-    _authModel: resolveAuthModel(),
-    _store: resolveProfileStore()
+const profileModelFactory = ({ execute, inject }: Context) => ({
+  loadProfile: () => execute(loadProfile),
+  updateProfile: (id: string) => execute(updateProfile, id),
+  refs: inject(PROFILE_STORE).refs
+});
+
+export type ProfileModel = ReturnType<typeof profileModelFactory>;
+
+export const PROFILE_MODEL: Token<ProfileModel> = Symbol('PROFILE_MODEL');
+
+export const profileModel = {
+  [TOKEN]: PROFILE_MODEL,
+  [PROVIDERS]: {
+    [PROFILE_REPOSITORY]: profileRepository,
+    [PROFILE_STORE]: profileStore
   },
-  [FRAGMENTS]: {
-    loadProfile: loadProfile$,
-    updateProfile: updateProfile$
-  }
+  [LIFETIME]: Lifetime.scoped,
+  [FACTORY]: profileModelFactory
 };
-
-const profileDependencies = {
-  _profileRepository: resolveProfileRepository(),
-  _authModel: resolveAuthModel(),
-  _store: resolveProfileStore()
-};
-
-const profileFragments = {
-  loadProfile: loadProfile$,
-  updateProfile: updateProfile$
-};
-
-export type ProfileModel = PublicModel<typeof profileModel> & { state: ProfileStore['state'] };
-
-export const profileModelToken = injectionToken<ProfileModel>('profileModel');
-
-export const resolveProfileModel = (): InjectionDef<ProfileModel> =>
-  perLifetimeScope(profileModelToken, () =>
-    context(
-      diDependencies(profileModel[DEPENDENCIES]),
-      fragments(profileModel[FRAGMENTS]),
-      props(({ _store }) => ({
-        state: _store.state
-      }))
-    )
-  );

@@ -1,15 +1,14 @@
 import { LOCALE_ID, NgModule, Optional, SkipSelf } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import {
   TranslateLoader,
   TranslateModule,
   MissingTranslationHandler as ngxMissingTranslationHandler
 } from '@ngx-translate/core';
-import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { MissingTranslationHandler } from './services/missing-translation-handler';
+import { TranslateHttpLoader } from './services/translate-http-loader';
 
-export function translateLoaderFactory(http: HttpClient): TranslateHttpLoader {
-  return new TranslateHttpLoader(http);
+export function translateLoaderFactory(): TranslateHttpLoader {
+  return new TranslateHttpLoader();
 }
 
 @NgModule({
@@ -18,8 +17,7 @@ export function translateLoaderFactory(http: HttpClient): TranslateHttpLoader {
       defaultLanguage: 'en-US',
       loader: {
         provide: TranslateLoader,
-        useFactory: translateLoaderFactory,
-        deps: [HttpClient]
+        useFactory: translateLoaderFactory
       },
       missingTranslationHandler: { provide: ngxMissingTranslationHandler, useClass: MissingTranslationHandler }
     })

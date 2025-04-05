@@ -1,13 +1,13 @@
-import { EnvironmentProviders, Provider } from '@angular/core';
 import { SupabaseClient, createClient } from '@supabase/supabase-js';
 import { environment } from '../../../../../../environments/environment';
+import { TOKEN, FACTORY, LIFETIME, Lifetime, Token } from '@x-model/jmodel';
 
-const supabaseClientFactory: () => SupabaseClient = () =>
-  createClient(environment.supabaseUrl, environment.supabaseKey);
+export const SUPABASE_CLIENT: Token<SupabaseClient> = Symbol('SUPABASE_CLIENT');
 
-export const supabaseProviders: (Provider | EnvironmentProviders)[] = [
-  {
-    provide: SupabaseClient,
-    useFactory: supabaseClientFactory
+export const supabaseClient = {
+  [TOKEN]: SUPABASE_CLIENT,
+  [LIFETIME]: Lifetime.singleton,
+  [FACTORY]: () => {
+    return createClient(environment.supabaseUrl, environment.supabaseKey);
   }
-];
+};

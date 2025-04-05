@@ -1,15 +1,12 @@
-import { ExecutionContext, fragment } from '@web-fragments/core';
-import { Input } from '../../core';
-import { AuthRepository } from './auth.repository';
-import { AuthStore, sessionQuery, userContextLoadQuery, userContextQuery } from './auth.store';
-import { AuthSession, UserContext } from '@auth';
+import { ApiError, Context } from '@x-model/jmodel';
+import { AUTH_REPOSITORY } from './auth.repository';
+import { AUTH_STORE } from './auth.store';
+import { UserContext } from '@auth';
 
-export type AuthInternalModel = {
-  store: AuthStore;
-  authRepository: AuthRepository;
-} & ExecutionContext;
+export async function checkAuth(this: Context): Promise<void> {
+  const store = this.inject(AUTH_STORE);
+  const authRepository = this.inject(AUTH_REPOSITORY);
 
-export const checkAuth$ = fragment(async ({ store, authRepository }: AuthInternalModel) => {
   const { data } = await authRepository.getSession();
 
   if (data?.session) {
@@ -17,62 +14,69 @@ export const checkAuth$ = fragment(async ({ store, authRepository }: AuthInterna
   } else {
     store.userNotAuthenticated();
   }
-});
+}
 
-export const signInViaLoginLink$ = fragment(
-  async ({ store, authRepository, _input: email }: AuthInternalModel & Input<string>) => {
-    const { error } = await authRepository.signInViaLoginLink(email);
+export async function signInViaLoginLink(this: Context, email: string): Promise<void> {
+  const store = this.inject(AUTH_STORE);
+  const authRepository = this.inject(AUTH_REPOSITORY);
 
-    if (!error) {
-      store.loginLinkSent();
-    } else {
-      store.signInFailure();
-    }
+  const { error } = await authRepository.signInViaLoginLink(email);
+
+  if (!error) {
+    store.loginLinkSent();
+  } else {
+    store.signInFailure();
   }
-);
+}
 
-export const loadUserContext$ = fragment(
-  async ({ store, authRepository, _input: userId }: AuthInternalModel & Input<string>) => {
-    store.loadUserContext();
-    const { data, error } = await authRepository.getUserContext(userId);
+export async function loadUserContext(this: Context, userId: string): Promise<void> {
+  const store = this.inject(AUTH_STORE);
+  const authRepository = this.inject(AUTH_REPOSITORY);
 
-    if (!error) {
-      store.loadUserContextSuccess(data);
-    } else {
-      store.loadUserContextFailure();
-    }
+  store.loadUserContext();
+  const { data, error } = await authRepository.getUserContext(userId);
+
+  if (!error) {
+    store.loadUserContextSuccess(data);
+  } else {
+    store.loadUserContextFailure();
   }
-);
+}
 
-export const reloadUserContext$ = fragment(async ({ _exec, store }: AuthInternalModel) => {
-  const { state } = store;
+export function reloadUserContext(this: Context): void {
+  const store = this.inject(AUTH_STORE);
 
-  if (state.get(userContextQuery)) {
-    const userId = (state.get(userContextQuery) as UserContext).id;
-    _exec(loadUserContext$, userId);
+  const userContext: UserContext = store.refs.userContext.$value;
+
+  if (userContext) {
+    const userId = userContext.id;
+    this.execute(loadUserContext, userId);
   }
-});
+}
 
-export const signOut$ = fragment(async ({ store, authRepository }: AuthInternalModel) => {
+export async function signOut(this: Context): Promise<{ error: ApiError }> {
+  const store = this.inject(AUTH_STORE);
+  const authRepository = this.inject(AUTH_REPOSITORY);
+
   const { error } = await authRepository.signOut();
 
   if (!error) store.signOutSuccess();
 
   return { error };
-});
+}
 
-export const init$ = fragment(({ store, _exec }: AuthInternalModel) => {
+// TODO REDO
+export async function init(this: Context): Promise<void> {
+  const { refs } = this.inject(AUTH_STORE);
   let isLoadingUserContext = false;
 
-  store.state.watch(userContextLoadQuery, () => (value): void => {
+  refs.userContextLoad.$(async (value): Promise<void> => {
     if (value && !isLoadingUserContext) {
-      const userId = (store.state.get(sessionQuery) as AuthSession).user.id;
+      const userId = refs.userId.$value;
       isLoadingUserContext = true;
 
-      setTimeout(async () => {
-        await _exec(loadUserContext$, userId);
-        isLoadingUserContext = false;
-      });
+      await this.execute(loadUserContext, userId);
+      isLoadingUserContext = false;
     }
   });
-});
+}

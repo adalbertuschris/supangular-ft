@@ -1,5 +1,17 @@
 import { AuthSession, AuthUser, UserContext } from '@auth';
-import { createGraph, createReactiveModel, fromFactory, injectionToken, singleton } from '@web-fragments/core';
+import {
+  FACTORY,
+  LIFETIME,
+  Lifetime,
+  ReactiveModel,
+  TOKEN,
+  Token,
+  computed,
+  createReactiveModel,
+  $field,
+  $schema,
+  _
+} from '@x-model/jmodel';
 
 export interface AuthState {
   isAuth: boolean;
@@ -8,112 +20,93 @@ export interface AuthState {
   session: AuthSession;
   isSigningIn: boolean;
   isLoadingUserContext: boolean;
-  loginLinkSent: boolean;
+  isLoginLinkSent: boolean;
 }
 
-const initialState: AuthState = {
-  isAuth: undefined,
-  authUser: undefined,
-  userContext: undefined,
-  session: undefined,
-  isSigningIn: false,
-  isLoadingUserContext: false,
-  loginLinkSent: false
-};
+// { skipUnset: true, skipDisabled: true } // it does not emit values when unset and when disabled
+// skipUnset - behaviour for watch and for $value?
+// if (isUnset(authModel)) { }
 
-const _: any = null;
+// const graph = createGraph({ ...initialState, session: { user: { id: _, email: _ } } as AuthSession });
 
-const graph = createGraph({ ...initialState, session: { user: { id: _, email: _ } } as AuthSession });
-const { query } = graph;
+function signInViaLoginLink(this: { refs: any }): void {
+  this.refs.$value = { ...this.refs.$value, isSigningIn: true };
+}
 
-export const userContextLoadQuery = query(
-  (state) => state.isAuth,
-  // problem z podpowiadaniem typu dla drugiej metody, myśli, że state to boolean
-  (state) => state.userContext,
-  ([isAuth, userContext]) => isAuth && !userContext
-);
-export const isAuthQuery = query((state) => state.isAuth);
-export const userContextQuery = query((state) => state.userContext);
-export const sessionQuery = query((state) => state.session);
-export const userIdQuery = query((state) => state.session.user.id);
-export const isSigningInQuery = query((state) => state.isSigningIn);
-export const isLoginLinkSentQuery = query((state) => state.loginLinkSent);
+function loginLinkSent(this: { refs: any }): void {
+  this.refs.$value = { ...this.refs.$value, isLoginLinkSent: true, isSigningIn: false };
+}
 
-export type AuthStore = ReturnType<typeof authStoreFactory>;
+function signInFailure(this: { refs: any }): void {
+  this.refs.$value = { ...this.refs.$value, isSigningIn: false };
+}
 
-export const authStoreToken = injectionToken<AuthStore>('authStore');
+function userAuthenticated(this: { refs: any }, session: AuthSession): void {
+  this.refs.$value = { ...this.refs.$value, session, isAuth: true };
+}
 
-export const resolveAuthStore = () => singleton(authStoreToken, fromFactory(authStoreFactory));
+function userNotAuthenticated(this: { refs: any }): void {
+  this.refs.$value = { ...this.refs.$value, session: null, userContext: null, isAuth: false };
+}
+
+function loadUserContext(this: { refs: any }): void {
+  this.refs.$value = { ...this.refs.$value, isLoadingUserContext: true };
+}
+
+function loadUserContextSuccess(this: { refs: any }, userContext: UserContext): void {
+  const state = this.refs.$value;
+
+  this.refs.$value = {
+    ...this.refs.$value,
+    userContext: { email: state.session.user.email, ...userContext },
+    isLoadingUserContext: false
+  };
+}
+
+function loadUserContextFailure(this: { refs: any }): void {
+  this.refs.$value = {
+    ...this.refs.$value,
+    userContext: null,
+    isLoadingUserContext: false
+  };
+}
+
+function signOutSuccess(this: { refs: any }): void {
+  this.refs.$value = {
+    ...this.refs.$value,
+    userContext: null,
+    session: null,
+    isAuth: false
+  };
+}
 
 export function authStoreFactory() {
-  const model = createReactiveModel(initialState);
-
-  const signInViaLoginLink = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, isSigningIn: true })
-    );
-
-  const loginLinkSent = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, loginLinkSent: true, isSigningIn: false })
-    );
-
-  const signInFailure = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, isSigningIn: false })
-    );
-
-  const userAuthenticated = (session: AuthSession): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, session, isAuth: true })
-    );
-
-  const userNotAuthenticated = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, session: null, userContext: null, isAuth: false })
-    );
-
-  const loadUserContext = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({
-        ...state,
-        isLoadingUserContext: true
+  const authModel = {
+    isAuth: $field(_, { validators: [], disabled: true }),
+    authUser: undefined,
+    userContext: undefined,
+    session: $schema({
+      user: $schema({
+        id: $schema(_, { readonly: true })
       })
-    );
+    }),
+    isSigningIn: false,
+    isLoadingUserContext: false,
+    isLoginLinkSent: false,
+    version: 1,
+    details: { title: 'title ' }
+  };
 
-  const loadUserContextSuccess = (userContext: UserContext): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({
-        ...state,
-        userContext: { email: state.session.user.email, ...userContext },
-        isLoadingUserContext: false
-      })
-    );
-
-  const loadUserContextFailure = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, userContext: null, isLoadingUserContext: false })
-    );
-
-  const signOutSuccess = (): void =>
-    model.set(
-      query((state) => state),
-      (state) => ({ ...state, userContext: null, session: null, isAuth: false })
-    );
-
+  const model: ReactiveModel<AuthState> = createReactiveModel(authModel) as unknown as ReactiveModel<AuthState>;
+  const refs = model.getRefs((schema) => schema);
+  const userContextLoad = computed(refs.isAuth, refs.userContext, ([isAuth, userContext]) => isAuth && !userContext);
+  refs['userId'] = refs.session.user.id;
+  refs['userContextLoad'] = userContextLoad;
   const destroy = (): void => model.destroy();
 
   return {
     state: model,
-    graph,
+    graph: model.graph,
     signInViaLoginLink,
     loginLinkSent,
     signInFailure,
@@ -123,6 +116,17 @@ export function authStoreFactory() {
     loadUserContextSuccess,
     loadUserContextFailure,
     signOutSuccess,
-    destroy
+    destroy,
+    refs
   };
 }
+
+export type AuthStore = ReturnType<typeof authStoreFactory>;
+
+export const AUTH_STORE: Token<AuthStore> = Symbol('AUTH_STORE');
+
+export const authStore = {
+  [TOKEN]: AUTH_STORE,
+  [LIFETIME]: Lifetime.singleton,
+  [FACTORY]: authStoreFactory
+};

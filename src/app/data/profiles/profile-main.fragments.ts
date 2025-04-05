@@ -1,51 +1,42 @@
-import { ApiError } from '@web-fragments/ng-fragments';
-import { ExecutionContext, fragment } from '@web-fragments/core';
-import { Input } from '@core';
+import { ApiError, Context } from '@x-model/jmodel';
 import { ProfileUpsert } from '../../ui/profiles/models/profile-upsert';
-import { ProfileRepository } from './profile.repository';
-import { ProfileStore } from './profile.store';
-import { userIdQuery } from '@data/auth/auth.store';
-import { AuthModel } from '@data/auth';
+import { PROFILE_REPOSITORY } from './profile.repository';
+import { PROFILE_STORE } from './profile.store';
+import { AuthModel, authModel } from '@data/auth';
 
-export type ProfileInternalModel = {
-  store: ProfileStore;
-  profileRepository: ProfileRepository;
-  authModel: AuthModel;
-} & ExecutionContext;
+export async function loadProfile(this: Context): Promise<{ error: ApiError }> {
+  const profileRepository = this.inject(PROFILE_REPOSITORY);
+  const store = this.inject(PROFILE_STORE);
+  const auth: AuthModel = this.inject(authModel as any);
 
-export const loadProfile$ = fragment<unknown, Promise<{ error: ApiError }>>(
-  async ({ _inject, profileRepository, authModel, store }: ProfileInternalModel) => {
-    store.loadProfile();
+  store.loadProfile();
 
-    const userId = authModel.state.get(userIdQuery) as string;
-    const { data, error } = await profileRepository.getProfile(userId);
-    if (!error) {
-      store.loadProfileSuccess(data);
-    } else {
-      store.loadProfileFailure();
-    }
-
-    return { error };
+  const userId = auth.refs.userId.$value as string;
+  const { data, error } = await profileRepository.getProfile(userId);
+  if (!error) {
+    store.loadProfileSuccess(data);
+  } else {
+    store.loadProfileFailure();
   }
-);
 
-export const updateProfile$ = fragment<{ id: string; model: ProfileUpsert }, Promise<{ error: ApiError }>>(
-  async ({
-    _input,
-    profileRepository,
-    authModel,
-    store
-  }: ProfileInternalModel & Input<{ id: string; model: ProfileUpsert }>) => {
-    store.updateProfile();
-    const { data, error } = await profileRepository.updateProfile(_input);
+  return { error };
+}
 
-    if (!error) {
-      store.updateProfileSuccess(data);
-      authModel.reloadUserContext();
-    } else {
-      store.updateProfileFailure();
-    }
+export async function updateProfile(this: Context, id: string): Promise<{ error: ApiError }> {
+  const profileRepository = this.inject(PROFILE_REPOSITORY);
+  const store = this.inject(PROFILE_STORE);
+  const auth: AuthModel = this.inject(authModel as any);
 
-    return { error };
+  store.updateProfile();
+  const model: ProfileUpsert = (store.state.get() as any).profileDraft as ProfileUpsert;
+  const { data, error } = await profileRepository.updateProfile(id, model);
+
+  if (!error) {
+    store.updateProfileSuccess(data);
+    auth.reloadUserContext();
+  } else {
+    store.updateProfileFailure();
   }
-);
+
+  return { error };
+}
